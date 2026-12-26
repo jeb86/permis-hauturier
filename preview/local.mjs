@@ -13,12 +13,12 @@ export default {async fetch(request,env){
      return Response.json({});
    }
    if(url.pathname==="/lab/mail")return Response.json(await env.DB.prepare("SELECT url FROM lab_mail WHERE email=?").bind((await request.json()).email).first());
-   if(url.pathname==="/lab/order")return Response.json(await env.DB.prepare("SELECT * FROM purchase").first());
+   if(url.pathname==="/lab/order")return Response.json(await env.DB.prepare("SELECT * FROM purchase WHERE checkout_id=?").bind((await request.json()).id||"cs_test_fixture").first());
    return new Response(null,{status:404});
  }
  if(!url.pathname.startsWith("/api/"))return env.ASSETS.fetch(request);
  return api(request,env,send,async params=>{
   if(params.line_items[0].price_data.unit_amount!==10000||params.metadata.course!=="hauturier"||!params.client_reference_id)throw Error("checkout");
-  return {id:"cs_test_fixture",livemode:false,url:"https://checkout.stripe.com/c/pay/cs_test_fixture"};
+  const id=(await env.DB.prepare("SELECT COUNT(*) AS n FROM purchase").first()).n?"cs_test_browser":"cs_test_fixture";return {id,livemode:false,url:"https://checkout.stripe.com/c/pay/cs_test_fixture"};
  });
 }};

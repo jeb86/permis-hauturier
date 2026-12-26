@@ -1,3 +1,4 @@
+import {browserScenario} from "./browser.mjs";
 import assert from "node:assert/strict";
 import Stripe from "stripe";
 import {randomBytes} from "node:crypto";
@@ -127,6 +128,7 @@ try{
     await b.fetch(await register(b,B));await status(await signin(b,B),200,"login B");
     await status(await b.fetch("/api/lesson"),403,"second student");
   });
+  await check("Mobile Chromium: signup, verification, mock Checkout, unlock, persistence, logout",()=>browserScenario(origin,control,notify,event));
   console.log(count+" checks passed. No external Stripe or email calls.");
 }finally{
  child?.kill("SIGTERM");
