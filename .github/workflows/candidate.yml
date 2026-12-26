@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   candidate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 24
       - run: pnpm install --frozen-lockfile && PHN_CANDIDATE_PREVIEW=1 pnpm build
-      - run: cd preview && npm install --no-fund --no-audit && npx playwright install chromium && npm test
+      - run: cd preview && npm install --no-fund --no-audit && npm test
       - run: cd preview && npm audit --omit=dev --audit-level=high
       - uses: actions/upload-artifact@v4
         with:

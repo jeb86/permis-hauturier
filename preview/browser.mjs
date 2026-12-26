@@ -1,7 +1,7 @@
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 export async function browserScenario(origin,control,notify,event){
- const browser=await chromium.launch();
+ const browser=await chromium.launch({channel:"chrome"});
  try{
  const page=await browser.newPage({viewport:{width:390,height:844}});
  const button=name=>page.getByRole("button",{name,exact:true});
