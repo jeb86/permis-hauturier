@@ -79,7 +79,7 @@ try{
     await delay(500);
   }
   assert.ok(ready,"Local Worker failed to start");
-  await check("Better Auth migration on a real local workerd D1 binding",async()=>{await control("bootstrap");});
+  await check("Better Auth migration on a real local workerd D1 binding",async()=>{const schema=await control("bootstrap");for(const ddl of schema.ddl)console.log("AUTH_SCHEMA "+JSON.stringify(ddl));});
   const a=client(),b=client(),anon=client();
   let verifyA;
   await check("Signup generates a verification email in a fictitious inbox",async()=>{verifyA=await register(a,A);});

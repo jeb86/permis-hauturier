@@ -9,8 +9,9 @@ export default {async fetch(request,env){
    if(request.headers.get("x-lab-key")!==env.LAB_KEY)return new Response(null,{status:403});
    if(url.pathname==="/lab/bootstrap"){
      await (await getMigrations(authFor(env,send).options)).runMigrations();
+     const schema=await env.DB.prepare("SELECT sql FROM sqlite_master WHERE tbl_name IN (x27userx27,x27sessionx27,x27accountx27,x27verificationx27,x27rateLimitx27) AND sql IS NOT NULL ORDER BY rowid").all();
      await env.DB.exec("CREATE TABLE lab_mail(email TEXT,url TEXT)");
-     return Response.json({});
+     return Response.json({ddl:schema.results.map(row=>row.sql)});
    }
    if(url.pathname==="/lab/mail")return Response.json(await env.DB.prepare("SELECT url FROM lab_mail WHERE email=?").bind((await request.json()).email).first());
    if(url.pathname==="/lab/counts")return Response.json(await env.DB.prepare("SELECT (SELECT count(*) FROM lesson) AS lessons,(SELECT count(*) FROM payment_event) AS events,(SELECT count(*) FROM purchase WHERE paid_at IS NOT NULL) AS paid,(SELECT count(*) FROM allowed_lesson) AS access").first());
