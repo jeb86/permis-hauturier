@@ -1,0 +1,19 @@
+{
+  "name": "phn-preview",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "better-auth": "1.7.32",
+    "stripe": "23.1.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

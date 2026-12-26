@@ -1,0 +1,24 @@
+import {api,authFor} from "./service.mjs";
+import {getMigrations} from "better-auth/db/migration";
+export default {async fetch(request,env){
+ const url=new URL(request.url);
+ if(url.origin!=="http://127.0.0.1:8787"||env.LAB_MODE!=="local-only"||!env.LAB_KEY)return new Response(null,{status:404});
+ const send=async(email,link)=>{await env.DB.prepare("INSERT INTO lab_mail VALUES(?,?)").bind(email,link).run()};
+ if(url.pathname==="/health")return Response.json({});
+ if(url.pathname.startsWith("/lab/")){
+   if(request.headers.get("x-lab-key")!==env.LAB_KEY)return new Response(null,{status:403});
+   if(url.pathname==="/lab/bootstrap"){
+     await (await getMigrations(authFor(env,send).options)).runMigrations();
+     await env.DB.exec("CREATE TABLE lab_mail(email TEXT,url TEXT)");
+     return Response.json({});
+   }
+   if(url.pathname==="/lab/mail")return Response.json(await env.DB.prepare("SELECT url FROM lab_mail WHERE email=?").bind((await request.json()).email).first());
+   if(url.pathname==="/lab/order")return Response.json(await env.DB.prepare("SELECT * FROM purchase").first());
+   return new Response(null,{status:404});
+ }
+ if(!url.pathname.startsWith("/api/"))return env.ASSETS.fetch(request);
+ return api(request,env,send,async params=>{
+  if(params.line_items[0].price_data.unit_amount!==10000||params.metadata.course!=="hauturier"||!params.client_reference_id)throw Error("checkout");
+  return {id:"cs_test_fixture",livemode:false,url:"https://checkout.stripe.com/c/pay/cs_test_fixture"};
+ });
+}};
