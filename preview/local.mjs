@@ -13,6 +13,7 @@ export default {async fetch(request,env){
      return Response.json({});
    }
    if(url.pathname==="/lab/mail")return Response.json(await env.DB.prepare("SELECT url FROM lab_mail WHERE email=?").bind((await request.json()).email).first());
+   if(url.pathname==="/lab/counts")return Response.json(await env.DB.prepare("SELECT (SELECT count(*) FROM lesson) AS lessons,(SELECT count(*) FROM payment_event) AS events,(SELECT count(*) FROM purchase WHERE paid_at IS NOT NULL) AS paid,(SELECT count(*) FROM allowed_lesson) AS access").first());
    if(url.pathname==="/lab/order")return Response.json(await env.DB.prepare("SELECT * FROM purchase WHERE checkout_id=?").bind((await request.json()).id||"cs_test_fixture").first());
    return new Response(null,{status:404});
  }

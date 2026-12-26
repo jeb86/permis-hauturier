@@ -115,7 +115,7 @@ try{
     await status(await a.fetch("/api/lesson"),403,"still blocked");
   });
   await check("Signed simulated payment, duplicate and private lesson",async()=>{
-    await status(await notify(event),200,"payment");await status(await notify(event),200,"duplicate");
+    const confirmation=await notify(event);console.log("Account checks",await control("counts"));await status(confirmation,200,"payment");await status(await notify(event),200,"duplicate");
     const lesson=await a.fetch("/api/lesson");await status(lesson,200,"course");
     assert.match((await lesson.json()).text,/six milles/);
   });

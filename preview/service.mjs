@@ -27,7 +27,12 @@ export async function api(request,env,send,createTestCheckout){
    if(s.livemode!==false||s.mode!=="payment"||s.payment_status!=="paid"||!s.id?.startsWith("cs_test_"))return json({ignored:true});
    const order=await env.DB.prepare("SELECT learner_id,course_id,expected_amount,currency FROM purchase WHERE checkout_id=?").bind(s.id).first();
    if(!order||order.learner_id!==s.client_reference_id||order.course_id!==s.metadata?.course||order.expected_amount!==s.amount_total||order.currency!==s.currency)return json({},409);
-   await env.DB.prepare(recordPayment).bind(event.id,s.id,"paid",s.amount_total,s.currency).run();
+   await env.DB.batch([
+     env.DB.prepare(recordPayment).bind(event.id,s.id,"paid",s.amount_total,s.currency),
+     env.DB.prepare("UPDATE purchase SET paid_at=coalesce(paid_at,unixepoch()) WHERE checkout_id=? AND EXISTS(SELECT 1 FROM payment_event WHERE event_id=? AND checkout_id=? AND kind=?)").bind(s.id,event.id,s.id,"paid")
+   ]);
+   const accepted=await env.DB.prepare("SELECT 1 AS ok FROM payment_event e JOIN purchase p ON p.checkout_id=e.checkout_id WHERE e.event_id=? AND e.checkout_id=? AND e.kind=? AND p.paid_at IS NOT NULL").bind(event.id,s.id,"paid").first();
+   if(!accepted)return json({},409);
    return json({received:true});
  }
  if(post&&request.headers.get("origin")!==env.ORIGIN)return denied();
