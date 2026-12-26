@@ -8,6 +8,7 @@ async function call(path:string,body?:object){
 }
 export default function Candidate(){
  const [step,setStep]=useState("loading"),[note,setNote]=useState(""),[busy,setBusy]=useState(false);
+ const [verify,setVerify]=useState("");
  const [lesson,setLesson]=useState<Lesson|null>(null);
  async function refresh(){
   try{
@@ -25,7 +26,8 @@ export default function Candidate(){
   event.preventDefault();const form=new FormData(event.currentTarget);
   void perform(async()=>{
    const signup=step==="signup";
-   await call(signup?"auth/sign-up/email":"auth/sign-in/email",{email:form.get("email"),password:form.get("password"),...(signup?{name:"Candidat test",callbackURL:location.origin+"/connexion/"}:{})});
+   const result=await call(signup?"auth/sign-up/email":"auth/sign-in/email",{email:form.get("email"),password:form.get("password"),...(signup?{name:"Candidat test",callbackURL:location.origin+"/connexion/"}:{})});
+   if(signup&&result.simulated&&new URL(result.simulated).origin===location.origin){setVerify(result.simulated);setStep("inbox");return}
    if(signup){setStep("login");setNote("Consultez votre messagerie et confirmez votre adresse avant de vous connecter.")}
    else await refresh();
   });
@@ -45,6 +47,7 @@ export default function Candidate(){
  {!location.search.includes("retour=1")&&<button className="button" disabled={busy} onClick={()=>perform(async()=>{const {url}=await call("checkout",{});if(new URL(url).origin!=="https://checkout.stripe.com")throw Error();location.assign(url)})}>Payer en mode test</button>}
  <button className="button button-outline" disabled={busy} onClick={()=>perform(refresh)}>Vérifier mon accès</button></div></>}
  {step==="course"&&lesson&&<><p className="lead">{lesson.text}</p><button className="button" disabled={busy||lesson.completed} onClick={()=>perform(async()=>{await call("progress",{completed:true});await refresh()})}>{lesson.completed?"Leçon terminée":"Marquer comme terminée"}</button></>}
+ {step==="inbox"&&<><p>Boîte de test simulée · aucun courriel envoyé</p><a className="button" rel="noreferrer" href={verify}>Confirmer mon adresse de test</a></>}
  <p role="status">{note}</p>
  {["course","checkout"].includes(step)&&<button className="button button-outline" disabled={busy} onClick={()=>perform(async()=>{await call("auth/sign-out",{});setLesson(null);setStep("login")})}>Me déconnecter</button>}
  </div></section>
