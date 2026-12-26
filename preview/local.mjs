@@ -9,7 +9,7 @@ export default {async fetch(request,env){
    if(request.headers.get("x-lab-key")!==env.LAB_KEY)return new Response(null,{status:403});
    if(url.pathname==="/lab/bootstrap"){
      await (await getMigrations(authFor(env,send).options)).runMigrations();
-     const schema=await env.DB.prepare("SELECT sql FROM sqlite_master WHERE tbl_name IN (x27userx27,x27sessionx27,x27accountx27,x27verificationx27,x27rateLimitx27) AND sql IS NOT NULL ORDER BY rowid").all();
+     const schema=await env.DB.prepare("SELECT sql FROM sqlite_master WHERE tbl_name IN ('user','session','account','verification','rateLimit') AND sql IS NOT NULL ORDER BY rowid").all();
      await env.DB.exec("CREATE TABLE lab_mail(email TEXT,url TEXT)");
      return Response.json({ddl:schema.results.map(row=>row.sql)});
    }
