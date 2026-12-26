@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 24
       - run: pnpm install --frozen-lockfile && PHN_CANDIDATE_PREVIEW=1 pnpm build
-      - run: cd preview && npm install --no-fund --no-audit && npm test
+      - run: cd preview && npm install --no-fund --no-audit && npx wrangler deploy --config remote.jsonc --dry-run && npm test
       - run: cd preview && npm audit --omit=dev --audit-level=high
       - uses: actions/upload-artifact@v4
         with:

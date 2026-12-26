@@ -1,6 +1,6 @@
 import {betterAuth} from "better-auth";
 import Stripe from "stripe";
-import {recordPayment,lookupMedia,saveProgress} from "../worker/course.mjs";
+import {lookupMedia,saveProgress} from "../worker/course.mjs";
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store","X-Robots-Tag":"noindex"}});
 const denied=()=>json({error:"Accès refusé"},403);
 const amount=10000;
@@ -28,7 +28,7 @@ export async function api(request,env,send,createTestCheckout){
    const order=await env.DB.prepare("SELECT learner_id,course_id,expected_amount,currency FROM purchase WHERE checkout_id=?").bind(s.id).first();
    if(!order||order.learner_id!==s.client_reference_id||order.course_id!==s.metadata?.course||order.expected_amount!==s.amount_total||order.currency!==s.currency)return json({},409);
    await env.DB.batch([
-     env.DB.prepare(recordPayment).bind(event.id,s.id,"paid",s.amount_total,s.currency),
+     env.DB.prepare("INSERT INTO payment_event(event_id,checkout_id,kind) VALUES(?,?,?) ON CONFLICT(event_id) DO NOTHING").bind(event.id,s.id,"paid"),
      env.DB.prepare("UPDATE purchase SET paid_at=coalesce(paid_at,unixepoch()) WHERE checkout_id=? AND EXISTS(SELECT 1 FROM payment_event WHERE event_id=? AND checkout_id=? AND kind=?)").bind(s.id,event.id,s.id,"paid")
    ]);
    const accepted=await env.DB.prepare("SELECT 1 AS ok FROM payment_event e JOIN purchase p ON p.checkout_id=e.checkout_id WHERE e.event_id=? AND e.checkout_id=? AND e.kind=? AND p.paid_at IS NOT NULL").bind(event.id,s.id,"paid").first();
