@@ -1,19 +1,4 @@
 import type { Metadata } from "next";
-
-export const metadata: Metadata = { title: "Tarifs" };
-
-export default function TarifsPage() {
-  return (
-    <section className="page-section">
-      <div className="container narrow-top">
-        <span className="eyebrow">Offres</span>
-        <h1>Une partie gratuite, une préparation complète à venir</h1>
-        <p className="lead">Les tarifs ne sont pas encore arrêtés. La structure est néanmoins prête pour distinguer les contenus ouverts et l'offre complète.</p>
-        <div className="pricing-grid">
-          <article className="price-card"><span className="mini-label">Découverte</span><h2>Gratuit</h2><ul><li>Accès aux articles</li><li>Premiers cours</li><li>Exercices de découverte</li></ul><button className="button button-secondary" disabled>Disponible à l'ouverture</button></article>
-          <article className="price-card featured"><span className="mini-label">Préparation complète</span><h2>Tarif à définir</h2><ul><li>Cours complets</li><li>Exercices corrigés</li><li>Examens blancs</li><li>Suivi de progression</li></ul><button className="button" disabled>Bientôt</button></article>
-        </div>
-      </div>
-    </section>
-  );
-}
+import Link from "next/link";
+export const metadata: Metadata = { title: "Offre de formation en préparation", robots: { index: false, follow: false } };
+export default function Page() { return <section className="page-section"><div className="container article"><h1>Offre de formation en préparation</h1><p className="lead">Le programme complet et ses conditions de vente seront publiés avant l’ouverture des inscriptions. Aucun paiement n’est proposé actuellement.</p><Link className="button" href="/exercices/">Voir les exercices gratuits</Link></div></section>; }
