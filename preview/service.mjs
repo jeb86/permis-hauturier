@@ -53,7 +53,7 @@ export async function api(request,env,send,createTestCheckout){
  if(path==="/api/me"&&request.method==="GET")return json({email:session.user.email,access:!!access});
  if(path==="/api/checkout"&&post){
    if(access)return json({},409);
-   const params={mode:"payment",payment_method_types:["card"],client_reference_id:id,metadata:{course:"hauturier"},
+   const params={mode:"payment",allowed_payment_method_types:["card"],client_reference_id:id,metadata:{course:"hauturier"},
     line_items:[{price_data:{currency:"eur",unit_amount:amount,product_data:{name:"Permis hauturier — essai fictif"}},quantity:1}],
     success_url:env.ORIGIN+"/espace-candidat/?retour=1",cancel_url:env.ORIGIN+"/espace-candidat/?annule=1"};
    const s=await (createTestCheckout?createTestCheckout(params):stripe.checkout.sessions.create(params,{idempotencyKey:"phn-"+id+"-"+Math.floor(Date.now()/1800000)}));
