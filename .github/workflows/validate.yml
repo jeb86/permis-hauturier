@@ -19,6 +19,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: node --test tests/architecture.test.mjs
       - run: pnpm build
       - run: node scripts/verify-export.mjs
       - run: pnpm build
