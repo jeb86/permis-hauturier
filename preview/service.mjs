@@ -56,7 +56,7 @@ export async function api(request,env,send,createTestCheckout){
    const params={mode:"payment",allowed_payment_method_types:["card"],client_reference_id:id,metadata:{course:"hauturier"},
     line_items:[{price_data:{currency:"eur",unit_amount:amount,product_data:{name:"Permis hauturier — essai fictif"}},quantity:1}],
     success_url:env.ORIGIN+"/espace-candidat/?retour=1",cancel_url:env.ORIGIN+"/espace-candidat/?annule=1"};
-   const s=await (createTestCheckout?createTestCheckout(params):stripe.checkout.sessions.create(params,{idempotencyKey:"phn-"+id+"-"+Math.floor(Date.now()/1800000)}));
+   const s=await (createTestCheckout?createTestCheckout(params):stripe.checkout.sessions.create(params,{idempotencyKey:"phn-card-v2-"+id+"-"+Math.floor(Date.now()/1800000)}));
    if(s.livemode!==false||!s.id.startsWith("cs_test_")||new URL(s.url).origin!=="https://checkout.stripe.com")return denied();
    await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO learner(id) VALUES(?)").bind(id),
      env.DB.prepare("INSERT OR IGNORE INTO purchase(checkout_id,learner_id,course_id,expected_amount,currency) VALUES(?,?,?,?,?)").bind(s.id,id,"hauturier",amount,"eur")]);
