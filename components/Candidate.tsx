@@ -20,11 +20,15 @@ export default function Candidate(){
  useEffect(()=>{void refresh()},[]);
  async function perform(action:()=>Promise<void>){
   setBusy(true);setNote("");
-  try{await action()}catch{setNote("Opération impossible. Vérifiez vos informations et réessayez.");}finally{setBusy(false)}
+  try{await action()}catch(e){setNote((e as Error).message==="502"?"Envoi impossible. Demandez un nouveau lien de confirmation.":(e as Error).message==="429"?"Patientez une minute avant de réessayer.":"Opération impossible. Vérifiez vos informations et réessayez.");}finally{setBusy(false)}
  }
  function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();const form=new FormData(event.currentTarget);
   void perform(async()=>{
+   if((event.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="resend"){
+    await call("auth/send-verification-email",{email:form.get("email"),callbackURL:location.origin+"/connexion/"});
+    setNote("Si votre compte attend une confirmation, consultez votre messagerie et vos indésirables.");return
+   }
    const signup=step==="signup";
    const result=await call(signup?"auth/sign-up/email":"auth/sign-in/email",{email:form.get("email"),password:form.get("password"),...(signup?{name:"Candidat test",callbackURL:location.origin+"/connexion/"}:{})});
    if(signup&&result.simulated&&new URL(result.simulated).origin===location.origin){setVerify(result.simulated);setStep("inbox");return}
@@ -42,6 +46,7 @@ export default function Candidate(){
  <label>Mot de passe (12 caractères minimum)<input name="password" type="password" minLength={12} autoComplete={step==="signup"?"new-password":"current-password"} required/></label>
  <button className="button" disabled={busy}>{step==="signup"?"Confirmer mon inscription":"Me connecter"}</button>
  <button type="button" className="button button-outline" disabled={busy} onClick={()=>{setStep(step==="login"?"signup":"login");setNote("")}}>{step==="login"?"Créer mon compte":"Déjà inscrit"}</button>
+ <button type="submit" value="resend" formNoValidate className="button button-outline" disabled={busy}>Renvoyer le lien de confirmation</button>
  </form>}
  {step==="checkout"&&<><p>Formation hauturière · 100 € fictifs. Utilisez exclusivement les données de test Stripe.</p><div className="button-row">
  {!location.search.includes("retour=1")&&<button className="button" disabled={busy} onClick={()=>perform(async()=>{const {url}=await call("checkout",{});if(new URL(url).origin!=="https://checkout.stripe.com")throw Error();location.assign(url)})}>Payer en mode test</button>}

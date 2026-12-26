@@ -8,10 +8,10 @@ export function authFor(env,send){
  return betterAuth({
    database:env.DB,baseURL:env.ORIGIN,secret:env.BETTER_AUTH_SECRET,trustedOrigins:[env.ORIGIN],
    emailAndPassword:{enabled:true,requireEmailVerification:true,minPasswordLength:12},
-   emailVerification:{sendOnSignUp:true,sendVerificationEmail:async({user,url})=>send(user.email,url)},
+   emailVerification:{expiresIn:3600,sendOnSignUp:true,sendVerificationEmail:async({user,url})=>send(user.email,url)},
    session:{expiresIn:86400,cookieCache:{enabled:false}},
    advanced:{ipAddress:{ipAddressHeaders:["cf-connecting-ip"]}},
-   rateLimit:{enabled:true,storage:"database",window:60,max:100,customRules:{"/sign-in/email":{window:60,max:10}}}
+   rateLimit:{enabled:true,storage:"database",window:60,max:100,customRules:{"/send-verification-email":{window:60,max:2},"/sign-in/email":{window:60,max:10}}}
  });
 }
 export async function api(request,env,send,createTestCheckout){
@@ -38,10 +38,11 @@ export async function api(request,env,send,createTestCheckout){
  if(post&&request.headers.get("origin")!==env.ORIGIN)return denied();
  const auth=authFor(env,send);
  if(path.startsWith("/api/auth/")){
-   if(!["/api/auth/sign-up/email","/api/auth/sign-in/email","/api/auth/verify-email","/api/auth/sign-out"].includes(path))return denied();
-   if(path.endsWith("/sign-up/email")||path.endsWith("/sign-in/email")){
+   if(!["/api/auth/send-verification-email","/api/auth/sign-up/email","/api/auth/sign-in/email","/api/auth/verify-email","/api/auth/sign-out"].includes(path))return denied();
+   if(path.endsWith("/send-verification-email")||path.endsWith("/sign-up/email")||path.endsWith("/sign-in/email")){
      if(!post||!request.headers.get("content-type")?.startsWith("application/json"))return denied();
      const data=await request.clone().json().catch(()=>null);
+     if(path.endsWith("/send-verification-email")&&data?.callbackURL!==env.ORIGIN+"/connexion/")return denied();
      if(!data?.email||!env.TEST_EMAILS?.split(",").includes(data.email))return denied();
    }
    return auth.handler(request);

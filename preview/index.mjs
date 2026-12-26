@@ -1,3 +1,4 @@
+import {confirmMail} from "./mail.mjs";
 import {api} from "./service.mjs";
 const headers={"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"same-origin"};
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{...headers,Location:path,"Set-Cookie":cookie+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600"}});
@@ -23,13 +24,12 @@ export default {async fetch(request,env){
  if(!pass||Number(pass[1])<=Date.now()||pass[2]!==await signed(pass[1],env))
    return new Response('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Accès privé</title><form method="post" action="/ouvrir"><label>Code de préproduction <input type="password" name="code" required></label><button>Ouvrir</button></form></html>',{status:401,headers:{...headers,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'"}});
  if(url.pathname.startsWith("/api/")){
-   let simulated;
+   let simulated,failed=false;
    const res=await api(request,env,async(email,link)=>{
-     if(email===env.TEST_EMAILS&&email.endsWith("@example.test")&&url.pathname==="/api/auth/sign-up/email"&&new URL(link).origin===env.ORIGIN){simulated=link;return}
-     if(!env.MAIL_KEY||!env.MAIL_FROM)throw Error("Mail unavailable");
-     const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{authorization:"Bearer "+env.MAIL_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.MAIL_FROM,to:[email],subject:"Essai Permis Hauturier — confirmation",text:"Confirmez votre adresse pour la préproduction : "+link})});
-     if(!r.ok)throw Error("Mail failed");
+     if(env.TEST_EMAILS?.split(",").includes(email)&&email.endsWith("@example.test")&&url.pathname==="/api/auth/sign-up/email"&&new URL(link).origin===env.ORIGIN){simulated=link;return}
+     try{await confirmMail(env,email,link)}catch{failed=true}
    });
+   if(failed)return Response.json({error:"mail"},{status:502,headers});
    if(simulated&&res.ok)return Response.json({simulated},{headers});
    return res;
  }
