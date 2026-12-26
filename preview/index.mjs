@@ -1,5 +1,5 @@
 import {api} from "./service.mjs";
-const headers={"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"};
+const headers={"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"same-origin"};
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{...headers,Location:path,"Set-Cookie":cookie+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600"}});
 async function signed(value,env){
  const enc=new TextEncoder();
