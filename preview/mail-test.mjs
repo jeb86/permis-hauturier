@@ -25,3 +25,15 @@ console.log("Mail checks passed")
  assert.equal(count,1);
  console.log("Cloudflare checks passed");
 }
+
+{
+ const origin="https://phn-v03-preview.battmann.workers.dev";
+ const target=origin+"/connexion/?reset=1&token=fake";
+ let sent=0;
+ const cf={...env,ORIGIN:origin,STAGE:"preview",MAIL_PROVIDER:"cloudflare",CF_TEST_EMAIL:email,
+   EMAIL:{send:async m=>{sent++;assert.equal(m.to,email);assert.match(m.subject,/Réinitialisez/);assert.ok(m.text.includes(target));return {messageId:"fake"}}}};
+ await confirmMail(cf,email,target,mock,"reset");
+ for(const bad of [target+"&token=other",target.replace("battmann","other"),target.replace("reset=1","reset=0")])await assert.rejects(confirmMail(cf,email,bad,mock,"reset"));
+ await assert.rejects(confirmMail(cf,email,target,mock));assert.equal(sent,1);
+ console.log("Password reset mail checks passed");
+}

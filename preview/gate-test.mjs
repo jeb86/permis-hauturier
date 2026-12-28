@@ -27,3 +27,17 @@ const cross=await open(target,env.GATE,"https://example.com");
 assert.equal(cross.status,401);
 assert.equal((await get("/connexion/")).status,401);
 console.log("Private gate verification resume checks passed");
+
+const resetTarget="/connexion/?reset=1&token="+token;
+const resetGate=await get(resetTarget);
+assert.equal(resetGate.status,401);
+assert.ok((await resetGate.text()).includes('name="resume" value="'+resetTarget.replaceAll("&","&amp;")+'"'));
+const resetOpened=await open(resetTarget);
+assert.equal(resetOpened.headers.get("Location"),resetTarget);
+const cookie=resetOpened.headers.get("Set-Cookie").split(";")[0];
+const resetPage=await worker.fetch(new Request(ORIGIN+resetTarget,{headers:{cookie}}),env);
+assert.equal(resetPage.status,200);assert.equal(resetPage.headers.get("Referrer-Policy"),"no-referrer");
+for(const invalid of ["https://example.com"+resetTarget,resetTarget+"&token=x",resetTarget+"&reset=1",resetTarget+"#x"]){
+ const r=await open(invalid);assert.equal(r.headers.get("Location"),"/connexion/");
+}
+console.log("Private gate password reset resume checks passed");

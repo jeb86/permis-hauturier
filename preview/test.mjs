@@ -24,12 +24,12 @@ async function command(args){
     p.on("error",reject);p.on("exit",code=>code===0?resolve():reject(new Error("Wrangler "+code)));
   });
 }
-function client(){
+function client(ip){
   const jar=new Map();
   return {jar, async fetch(path,{method="GET",body,headers={},redirect="manual",cookies=true,rawBody}={}){
     const res=await fetch(new URL(path,origin),{
       method,redirect,
-      headers:{origin,...(cookies&&jar.size?{cookie:[...jar].map(([k,v])=>k+"="+v).join("; ")}:{}),
+      headers:{origin,...(ip?{"cf-connecting-ip":ip}:{}),...(cookies&&jar.size?{cookie:[...jar].map(([k,v])=>k+"="+v).join("; ")}:{}),
         ...(body!==undefined?{"content-type":"application/json"}:{}),...headers},
       ...(rawBody!==undefined?{body:rawBody}:body!==undefined?{body:JSON.stringify(body)}:{})
     });
@@ -127,6 +127,32 @@ try{
     assert.equal((await (await a.fetch("/api/lesson")).json()).completed,true);
     await b.fetch(await register(b,B));await status(await signin(b,B),200,"login B");
     await status(await b.fetch("/api/lesson"),403,"second student");
+  });
+  await check("Password reset: proof of email, token usage, sessions and entitlement",async()=>{
+    const D="diane@example.test",d=client("192.0.2.10"),d2=client("192.0.2.11");
+    const verification=await register(d,D);
+    const request=async()=>{
+      await status(await post(d,"request-password-reset",{email:D,redirectTo:origin+"/connexion/?reset=1"}),200,"request reset");
+      const mail=await control("mail",{email:D});
+      const url=new URL(mail.url);
+      assert.equal(url.origin,origin);assert.equal(url.pathname,"/connexion/");assert.equal(url.searchParams.get("reset"),"1");
+      assert.ok(url.searchParams.get("token"));return url.searchParams.get("token");
+    };
+    await status(await post(d,"request-password-reset",{email:D,redirectTo:"https://example.test/"}),403,"external redirect");
+    const token=await request();
+    assert.ok(!(await post(d,"reset-password",{token:"invalid",newPassword:pw2})).ok);
+    await status(await post(d,"reset-password",{token,newPassword:"too-short"}),400,"short password");
+    await status(await post(d,"reset-password",{token,newPassword:pw2}),200,"reset");
+    assert.ok(!(await signin(d,D,pw2)).ok,"reset must not verify email");
+    assert.ok(!(await post(d,"reset-password",{token,newPassword:pw})).ok,"used token");
+    const v=await d.fetch(verification);assert.ok(v.status===200||(v.status>=300&&v.status<400),"verification failed");
+    await status(await signin(d,D,pw2),200,"new password after verification");
+    await status(await signin(d2,D,pw2),200,"second session");
+    const token2=await request();
+    await status(await post(client("192.0.2.12"),"reset-password",{token:token2,newPassword:pw}),200,"second reset");
+    await status(await d.fetch("/api/me"),401,"first session revoked");await status(await d2.fetch("/api/me"),401,"second session revoked");
+    await status(await signin(d,D,pw),200,"login after reset");
+    await status(await d.fetch("/api/lesson"),403,"payment still required");
   });
   await check("Mobile Chromium: signup, verification, mock Checkout, unlock, persistence, logout",()=>browserScenario(origin,control,notify,event));
   console.log(count+" checks passed. No external Stripe or email calls.");
