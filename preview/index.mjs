@@ -2,6 +2,26 @@ import {confirmMail} from "./mail.mjs";
 import {api} from "./service.mjs";
 const headers={"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"same-origin"};
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{...headers,Location:path,"Set-Cookie":cookie+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600"}});
+// Preserve only a valid email verification destination during private-gate login.
+function verificationResume(value,origin){
+ if(typeof value!=="string"||value.length>8192)return "";
+ try{
+   const url=new URL(value,origin);
+   if(url.origin!==origin||url.pathname!=="/api/auth/verify-email"||url.hash)return "";
+   const token=url.searchParams.get("token");
+   const callbackURL=url.searchParams.get("callbackURL");
+   if(!token||!/^[-A-Za-z0-9._]+$/.test(token)||token.length>4096||
+      callbackURL!==origin+"/connexion/"||url.searchParams.getAll("token").length!==1||
+      url.searchParams.getAll("callbackURL").length!==1)return "";
+   return url.pathname+"?"+new URLSearchParams({token,callbackURL});
+ }catch{return ""}
+}
+function gateForm(resume){
+ const escaped=resume.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+ return '<!doctype html><html lang="fr"><meta charset="utf-8"><title>Accès privé</title><form method="post" action="/ouvrir">'+
+   (resume?'<input type="hidden" name="resume" value="'+escaped+'"><p>Ouvrez la préproduction pour confirmer votre adresse.</p>':'')+
+   '<label>Code de préproduction <input type="password" name="code" required></label><button>Ouvrir</button></form></html>';
+}
 async function signed(value,env){
  const enc=new TextEncoder();
  const key=await crypto.subtle.importKey("raw",enc.encode(env.GATE),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
@@ -13,16 +33,18 @@ export default {async fetch(request,env){
  if(url.pathname==="/api/stripe/webhook"&&request.method==="POST")return api(request,env);
  if(!env.GATE||env.GATE.length<24)return new Response(null,{status:401});
  const cookies=request.headers.get("cookie")||"";
+ let resume=request.method==="GET"?verificationResume(url.href,env.ORIGIN):"";
  if(url.pathname==="/ouvrir"&&request.method==="POST"&&request.headers.get("origin")===env.ORIGIN){
    const form=await request.formData();
+   resume=verificationResume(form.get("resume"),env.ORIGIN);
    if(form.get("code")===env.GATE){
      const end=String(Date.now()+3600000);
-     return redirect("/connexion/","__Host-phn="+end+"."+await signed(end,env));
+     return redirect(resume||"/connexion/","__Host-phn="+end+"."+await signed(end,env));
    }
  }
  const pass=cookies.match(/(?:^|; )__Host-phn=(\d+)\.([a-f0-9]{64})(?:;|$)/);
  if(!pass||Number(pass[1])<=Date.now()||pass[2]!==await signed(pass[1],env))
-   return new Response('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Accès privé</title><form method="post" action="/ouvrir"><label>Code de préproduction <input type="password" name="code" required></label><button>Ouvrir</button></form></html>',{status:401,headers:{...headers,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'"}});
+   return new Response(gateForm(resume),{status:401,headers:{...headers,"Referrer-Policy":"no-referrer","Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'"}});
  if(url.pathname.startsWith("/api/")){
    if(env.MAIL_PROVIDER==="cloudflare"&&env.CF_TEST_EMAIL)
      env={...env,TEST_EMAILS:[env.TEST_EMAILS,env.CF_TEST_EMAIL].filter(Boolean).join(",")};
