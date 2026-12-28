@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   diagnostic:
-    if: github.repository == 'jeb86/permis-hauturier' && github.event.before == '4f53febf7c7c19aa0fc220b82dcf297d32845fb8' && github.event.head_commit.message == 'A01.3-a: inspect preview API access only (4f53febf)'
+    if: github.repository == 'jeb86/permis-hauturier' && github.event.before == '0417ad52102cc99b3eebaafc16b726fb98e859f9' && github.event.head_commit.message == 'A01.3-a inspect preview API access only (4f53febf)'
     environment: phn-preproduction
     runs-on: ubuntu-24.04
     timeout-minutes: 3
