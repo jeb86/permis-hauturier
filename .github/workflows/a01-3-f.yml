@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   diagnostic:
-    if: github.repository == 'jeb86/permis-hauturier' && github.event.head_commit.message == 'A01.3-f run preview checks once' && github.run_attempt == 1
+    if: github.repository == 'jeb86/permis-hauturier' && github.event.head_commit.message == 'A01.3-f run preview checks once' && github.run_attempt == 1 && github.event.before == '87ede06c4b95d452d140b9424e0a144cdcee4220'
     environment:
       name: phn-preproduction
       deployment: false
