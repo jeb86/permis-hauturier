@@ -1,0 +1,48 @@
+name: A01.3-a Cloudflare preview read only
+on:
+  push:
+    branches: [v03-preproduction]
+    paths: ['.github/workflows/a01-readonly.yml']
+permissions: {}
+jobs:
+  diagnostic:
+    if: github.repository == 'jeb86/permis-hauturier' && github.event.before == '4f53febf7c7c19aa0fc220b82dcf297d32845fb8' && github.event.head_commit.message == 'A01.3-a: inspect preview API access only (4f53febf)'
+    environment: phn-preproduction
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Read preview API status codes only
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 -I - <<'PY'
+          import http.client, os, json
+          token = os.environ.get("CF_TOKEN", "")
+          if not token:
+              raise SystemExit("Secret unavailable")
+          failed = False
+          for label, path in [
+              ("verify", "tokens/verify"),
+              ("service", "workers/services/phn-v03-preview"),
+              ("settings", "workers/scripts/phn-v03-preview/settings"),
+              ("deployments", "workers/scripts/phn-v03-preview/deployments")
+          ]:
+              conn = http.client.HTTPSConnection("api.cloudflare.com", timeout=15)
+              try:
+                  conn.request("GET", "/client/v4/accounts/fd12c6eb899ce76b8731e0533c09ea88/" + path,
+                               headers={"Authorization": "Bearer " + token})
+                  res = conn.getresponse()
+                  body = json.loads(res.read())
+                  codes = [e["code"] for e in body.get("errors", []) if type(e.get("code")) is int]
+                  ok = res.status == 200 and body.get("success") is True
+                  if label == "verify":
+                      ok = ok and body["result"].get("status") == "active"
+                  print("A01", label, "HTTP", res.status, "ok", ok, "errors", codes)
+                  failed |= not ok
+              except Exception:
+                  print("A01", label, "request or response error")
+                  failed = True
+              finally:
+                  conn.close()
+          raise SystemExit(int(failed))
+          PY

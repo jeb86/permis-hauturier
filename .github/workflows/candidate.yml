@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   candidate:
+    if: github.event.before != '4f53febf7c7c19aa0fc220b82dcf297d32845fb8' && github.event.head_commit.message != 'A01.3-a: inspect preview API access only (4f53febf)'
     environment: phn-preproduction
     runs-on: ubuntu-24.04
     timeout-minutes: 10
