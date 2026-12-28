@@ -1,9 +1,18 @@
 export async function confirmMail(env,email,link,transport=fetch){
  const url=new URL(link);
- if(!env.MAIL_KEY||!env.MAIL_FROM||!env.TEST_EMAILS?.split(",").includes(email)||email.endsWith(".test")||
+ if(!env.TEST_EMAILS?.split(",").includes(email)||email.endsWith(".test")||
     url.origin!==env.ORIGIN||url.pathname!=="/api/auth/verify-email"||!url.searchParams.get("token")||
     url.searchParams.get("callbackURL")!==env.ORIGIN+"/connexion/")throw Error("Mail unavailable");
  const text=["Bonjour,","Pour confirmer votre adresse et accéder à votre espace candidat Permis Hauturier, ouvrez ce lien dans le navigateur utilisé pour votre inscription :",link,"Ce lien est valable une heure. Si vous n’avez pas demandé cette inscription, ignorez ce message.","Permis Hauturier · Préproduction privée"].join("\n\n");
+ if(env.MAIL_PROVIDER==="cloudflare"){
+   if(env.STAGE!=="preview"||env.ORIGIN!=="https://phn-v03-preview.battmann.workers.dev"||
+      !env.EMAIL||email!==env.CF_TEST_EMAIL)throw Error("Mail unavailable");
+   const result=await env.EMAIL.send({from:"formation@battmann.workers.dev",to:email,
+     subject:"Permis Hauturier — Confirmez votre adresse e-mail",text});
+   if(!result?.messageId)throw Error("Mail refused");
+   return;
+ }
+ if((env.MAIL_PROVIDER&&env.MAIL_PROVIDER!=="resend")||!env.MAIL_KEY||!env.MAIL_FROM)throw Error("Mail unavailable");
  const r=await transport("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(8000),headers:{authorization:"Bearer "+env.MAIL_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.MAIL_FROM,to:[email],subject:"Permis Hauturier — Confirmez votre adresse e-mail",text})});
  if(!r.ok||!(await r.json()).id)throw Error("Mail refused");
 }

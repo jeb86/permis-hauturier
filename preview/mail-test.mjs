@@ -9,3 +9,19 @@ for(const [to,url] of [["other@example.com",link],[email,link+"bad"],[email,link
 assert.equal(count,1);
 await assert.rejects(confirmMail(env,email,link,async()=>new Response(null,{status:403})));
 console.log("Mail checks passed")
+
+{
+ const origin="https://phn-v03-preview.battmann.workers.dev";
+ const target=origin+"/api/auth/verify-email?token=fake&callbackURL="+encodeURIComponent(origin+"/connexion/");
+ let sent=0;
+ const cf={...env,ORIGIN:origin,STAGE:"preview",MAIL_PROVIDER:"cloudflare",CF_TEST_EMAIL:email,
+   EMAIL:{send:async m=>{sent++;assert.equal(m.from,"formation@battmann.workers.dev");assert.equal(m.to,email);assert.ok(m.text.includes(target));return {messageId:"fake"}}}};
+ await confirmMail(cf,email,target,mock);
+ for(const change of [{STAGE:"other"},{CF_TEST_EMAIL:"other@example.com"},{EMAIL:null},{EMAIL:{send:async()=>({})}},{EMAIL:{send:async()=>{throw Error("refused")}}}]){
+   await assert.rejects(confirmMail({...cf,...change},email,target,mock));
+ }
+ await assert.rejects(confirmMail(cf,email,link,mock));
+ assert.equal(sent,1);
+ assert.equal(count,1);
+ console.log("Cloudflare checks passed");
+}

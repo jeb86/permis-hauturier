@@ -24,6 +24,8 @@ export default {async fetch(request,env){
  if(!pass||Number(pass[1])<=Date.now()||pass[2]!==await signed(pass[1],env))
    return new Response('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Accès privé</title><form method="post" action="/ouvrir"><label>Code de préproduction <input type="password" name="code" required></label><button>Ouvrir</button></form></html>',{status:401,headers:{...headers,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'"}});
  if(url.pathname.startsWith("/api/")){
+   if(env.MAIL_PROVIDER==="cloudflare"&&env.CF_TEST_EMAIL)
+     env={...env,TEST_EMAILS:[env.TEST_EMAILS,env.CF_TEST_EMAIL].filter(Boolean).join(",")};
    let simulated,failed=false;
    const res=await api(request,env,async(email,link)=>{
      if(env.TEST_EMAILS?.split(",").includes(email)&&email.endsWith("@example.test")&&url.pathname==="/api/auth/sign-up/email"&&new URL(link).origin===env.ORIGIN){simulated=link;return}
