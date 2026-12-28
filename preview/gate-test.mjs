@@ -9,11 +9,11 @@ const open=(resume,code=env.GATE,origin=ORIGIN)=>worker.fetch(new Request(ORIGIN
  headers:{origin,"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,resume})}),env);
 const r=await get(target);
 assert.equal(r.status,401);
-assert.equal(r.headers.get("Referrer-Policy"),"no-referrer");
+assert.equal(r.headers.get("Referrer-Policy"),"strict-origin");
 assert.ok((await r.text()).includes('name="resume" value="'+target.replaceAll("&","&amp;")+'"'));
 const bad=await open(target,"wrong");
 assert.equal(bad.status,401);
-assert.ok((await bad.text()).includes('name="resume"'));
+const badText=await bad.text();assert.ok(badText.includes('name="resume"'));assert.ok(badText.includes("Code incorrect"));
 const opened=await open(target);
 assert.equal(opened.status,303);
 assert.equal(opened.headers.get("Location"),target);
@@ -25,6 +25,8 @@ for(const value of ["","https://example.com"+target,"//example.com"+target,"/esp
 }
 const cross=await open(target,env.GATE,"https://example.com");
 assert.equal(cross.status,401);
+assert.ok((await cross.text()).includes("La demande ne peut pas être vérifiée"));
+const opaque=await open(target,env.GATE,"null");assert.equal(opaque.status,401);
 assert.equal((await get("/connexion/")).status,401);
 console.log("Private gate verification resume checks passed");
 
