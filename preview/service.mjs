@@ -7,11 +7,16 @@ const amount=10000;
 export function authFor(env,send){
  return betterAuth({
    database:env.DB,baseURL:env.ORIGIN,secret:env.BETTER_AUTH_SECRET,trustedOrigins:[env.ORIGIN],
-   emailAndPassword:{enabled:true,requireEmailVerification:true,minPasswordLength:12},
+   emailAndPassword:{enabled:true,requireEmailVerification:true,minPasswordLength:12,
+     resetPasswordTokenExpiresIn:3600,revokeSessionsOnPasswordReset:true,
+     sendResetPassword:async({user,token})=>{
+       const link=env.ORIGIN+"/connexion/?"+new URLSearchParams({reset:"1",token});
+       await send(user.email,link,"reset");
+     }},
    emailVerification:{expiresIn:3600,sendOnSignUp:true,sendVerificationEmail:async({user,url})=>send(user.email,url)},
    session:{expiresIn:86400,cookieCache:{enabled:false}},
    advanced:{ipAddress:{ipAddressHeaders:["cf-connecting-ip"]}},
-   rateLimit:{enabled:true,storage:"database",window:60,max:100,customRules:{"/send-verification-email":{window:60,max:2},"/sign-in/email":{window:60,max:10}}}
+   rateLimit:{enabled:true,storage:"database",window:60,max:100,customRules:{"/send-verification-email":{window:60,max:2},"/sign-in/email":{window:60,max:10},"/request-password-reset":{window:60,max:2},"/reset-password":{window:60,max:5}}}
  });
 }
 export async function api(request,env,send,createTestCheckout){
@@ -38,12 +43,19 @@ export async function api(request,env,send,createTestCheckout){
  if(post&&request.headers.get("origin")!==env.ORIGIN)return denied();
  const auth=authFor(env,send);
  if(path.startsWith("/api/auth/")){
-   if(!["/api/auth/send-verification-email","/api/auth/sign-up/email","/api/auth/sign-in/email","/api/auth/verify-email","/api/auth/sign-out"].includes(path))return denied();
-   if(path.endsWith("/send-verification-email")||path.endsWith("/sign-up/email")||path.endsWith("/sign-in/email")){
+   if(!["/api/auth/send-verification-email","/api/auth/sign-up/email","/api/auth/sign-in/email","/api/auth/verify-email","/api/auth/request-password-reset","/api/auth/reset-password","/api/auth/sign-out"].includes(path))return denied();
+   if(path.endsWith("/send-verification-email")||path.endsWith("/sign-up/email")||path.endsWith("/sign-in/email")||path.endsWith("/request-password-reset")){
      if(!post||!request.headers.get("content-type")?.startsWith("application/json"))return denied();
      const data=await request.clone().json().catch(()=>null);
      if(path.endsWith("/send-verification-email")&&data?.callbackURL!==env.ORIGIN+"/connexion/")return denied();
      if(!data?.email||!env.TEST_EMAILS?.split(",").includes(data.email))return denied();
+     if(path.endsWith("/request-password-reset")&&data.redirectTo!==env.ORIGIN+"/connexion/?reset=1")return denied();
+   }
+   if(path==="/api/auth/reset-password"){
+     if(!post||!request.headers.get("content-type")?.startsWith("application/json"))return denied();
+     const data=await request.clone().json().catch(()=>null);
+     if(typeof data?.token!=="string"||!/^[-A-Za-z0-9._]+$/.test(data.token)||data.token.length>4096||
+        typeof data.newPassword!=="string"||data.newPassword.length<12)return json({},400);
    }
    return auth.handler(request);
  }

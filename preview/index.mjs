@@ -2,16 +2,18 @@ import {confirmMail} from "./mail.mjs";
 import {api} from "./service.mjs";
 const headers={"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"same-origin"};
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{...headers,Location:path,"Set-Cookie":cookie+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600"}});
-// Preserve only a valid email verification destination during private-gate login.
-function verificationResume(value,origin){
+// Preserve only a local confirmation or password-reset destination during private-gate login.
+function privateResume(value,origin){
  if(typeof value!=="string"||value.length>8192)return "";
  try{
    const url=new URL(value,origin);
-   if(url.origin!==origin||url.pathname!=="/api/auth/verify-email"||url.hash)return "";
+   if(url.origin!==origin||url.hash)return "";
    const token=url.searchParams.get("token");
    const callbackURL=url.searchParams.get("callbackURL");
-   if(!token||!/^[-A-Za-z0-9._]+$/.test(token)||token.length>4096||
-      callbackURL!==origin+"/connexion/"||url.searchParams.getAll("token").length!==1||
+   if(!token||!/^[-A-Za-z0-9._]+$/.test(token)||token.length>4096||url.searchParams.getAll("token").length!==1)return "";
+   if(url.pathname==="/connexion/"&&url.searchParams.get("reset")==="1"&&url.searchParams.getAll("reset").length===1)
+     return url.pathname+"?"+new URLSearchParams({reset:"1",token});
+   if(url.pathname!=="/api/auth/verify-email"||callbackURL!==origin+"/connexion/"||
       url.searchParams.getAll("callbackURL").length!==1)return "";
    return url.pathname+"?"+new URLSearchParams({token,callbackURL});
  }catch{return ""}
@@ -19,7 +21,7 @@ function verificationResume(value,origin){
 function gateForm(resume){
  const escaped=resume.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
  return '<!doctype html><html lang="fr"><meta charset="utf-8"><title>Accès privé</title><form method="post" action="/ouvrir">'+
-   (resume?'<input type="hidden" name="resume" value="'+escaped+'"><p>Ouvrez la préproduction pour confirmer votre adresse.</p>':'')+
+   (resume?'<input type="hidden" name="resume" value="'+escaped+'"><p>Ouvrez la préproduction pour poursuivre votre demande.</p>':'')+
    '<label>Code de préproduction <input type="password" name="code" required></label><button>Ouvrir</button></form></html>';
 }
 async function signed(value,env){
@@ -33,10 +35,10 @@ export default {async fetch(request,env){
  if(url.pathname==="/api/stripe/webhook"&&request.method==="POST")return api(request,env);
  if(!env.GATE||env.GATE.length<24)return new Response(null,{status:401});
  const cookies=request.headers.get("cookie")||"";
- let resume=request.method==="GET"?verificationResume(url.href,env.ORIGIN):"";
+ let resume=request.method==="GET"?privateResume(url.href,env.ORIGIN):"";
  if(url.pathname==="/ouvrir"&&request.method==="POST"&&request.headers.get("origin")===env.ORIGIN){
    const form=await request.formData();
-   resume=verificationResume(form.get("resume"),env.ORIGIN);
+   resume=privateResume(form.get("resume"),env.ORIGIN);
    if(form.get("code")===env.GATE){
      const end=String(Date.now()+3600000);
      return redirect(resume||"/connexion/","__Host-phn="+end+"."+await signed(end,env));
@@ -49,9 +51,9 @@ export default {async fetch(request,env){
    if(env.MAIL_PROVIDER==="cloudflare"&&env.CF_TEST_EMAIL)
      env={...env,TEST_EMAILS:[env.TEST_EMAILS,env.CF_TEST_EMAIL].filter(Boolean).join(",")};
    let simulated,failed=false;
-   const res=await api(request,env,async(email,link)=>{
-     if(env.TEST_EMAILS?.split(",").includes(email)&&email.endsWith("@example.test")&&url.pathname==="/api/auth/sign-up/email"&&new URL(link).origin===env.ORIGIN){simulated=link;return}
-     try{await confirmMail(env,email,link)}catch(e){
+   const res=await api(request,env,async(email,link,kind="verification")=>{
+     if(kind==="verification"&&env.TEST_EMAILS?.split(",").includes(email)&&email.endsWith("@example.test")&&url.pathname==="/api/auth/sign-up/email"&&new URL(link).origin===env.ORIGIN){simulated=link;return}
+     try{await confirmMail(env,email,link,fetch,kind)}catch(e){
        const code=e?.code||e?.message;
        failed=/^(MAIL_(LINK|CONFIG|RESPONSE)|E_[A-Z_]{2,45})$/.test(code)?code:"MAIL_UNKNOWN";
      }
@@ -63,5 +65,6 @@ export default {async fetch(request,env){
  const response=await env.ASSETS.fetch(request);
  const h=new Headers(response.headers);
  for(const [k,v] of Object.entries(headers))h.set(k,v);
+ if(url.searchParams.has("token"))h.set("Referrer-Policy","no-referrer");
  return new Response(response.body,{status:response.status,headers:h});
 }};

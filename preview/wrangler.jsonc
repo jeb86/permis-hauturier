@@ -1,7 +1,7 @@
 {
  "name":"phn-disposable","main":"local.mjs","compatibility_date":"2026-12-22",
  "compatibility_flags":["nodejs_compat"],"workers_dev":false,"preview_urls":false,
- "vars":{"LAB_MODE":"local-only","ORIGIN":"http://127.0.0.1:8787","TEST_EMAILS":"alice@example.test,bob@example.test,charlie@example.test","STRIPE_SECRET_KEY":"sk_test_fixture"},
+ "vars":{"LAB_MODE":"local-only","ORIGIN":"http://127.0.0.1:8787","TEST_EMAILS":"alice@example.test,bob@example.test,charlie@example.test,diane@example.test","STRIPE_SECRET_KEY":"sk_test_fixture"},
  "d1_databases":[{"binding":"DB","database_name":"phn-auth-disposable","database_id":"00000000-0000-4000-8000-000000000001","remote":false}],
  "assets":{"binding":"ASSETS","directory":"../out","run_worker_first":true}
 }
