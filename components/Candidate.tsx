@@ -3,6 +3,10 @@ import {useEffect,useState,type FormEvent} from "react";
 type Lesson={title:string;text:string;completed:boolean};
 async function call(path:string,body?:object){
  const response=await fetch("/api/"+path,{cache:"no-store",...(body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
+ if(response.status===502){
+   const code=(await response.json().catch(()=>null))?.code;
+   if(typeof code==="string"&&/^(MAIL_|E_)[A-Z_]{2,45}$/.test(code))throw new Error("502 "+code);
+ }
  if(!response.ok)throw new Error(String(response.status));
  return response.json();
 }
@@ -20,7 +24,7 @@ export default function Candidate(){
  useEffect(()=>{void refresh()},[]);
  async function perform(action:()=>Promise<void>){
   setBusy(true);setNote("");
-  try{await action()}catch(e){setNote((e as Error).message==="502"?"Envoi impossible. Demandez un nouveau lien de confirmation.":(e as Error).message==="429"?"Patientez une minute avant de réessayer.":"Opération impossible. Vérifiez vos informations et réessayez.");}finally{setBusy(false)}
+  try{await action()}catch(e){setNote((e as Error).message.startsWith("502 ")? "Envoi impossible. Diagnostic de préproduction — "+(e as Error).message.slice(4):(e as Error).message==="502"?"Envoi impossible. Demandez un nouveau lien de confirmation.":(e as Error).message==="429"?"Patientez une minute avant de réessayer.":"Opération impossible. Vérifiez vos informations et réessayez.");}finally{setBusy(false)}
  }
  function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();const form=new FormData(event.currentTarget);

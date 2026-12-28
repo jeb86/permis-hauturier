@@ -29,9 +29,12 @@ export default {async fetch(request,env){
    let simulated,failed=false;
    const res=await api(request,env,async(email,link)=>{
      if(env.TEST_EMAILS?.split(",").includes(email)&&email.endsWith("@example.test")&&url.pathname==="/api/auth/sign-up/email"&&new URL(link).origin===env.ORIGIN){simulated=link;return}
-     try{await confirmMail(env,email,link)}catch{failed=true}
+     try{await confirmMail(env,email,link)}catch(e){
+       const code=e?.code||e?.message;
+       failed=/^(MAIL_(LINK|CONFIG|RESPONSE)|E_[A-Z_]{2,45})$/.test(code)?code:"MAIL_UNKNOWN";
+     }
    });
-   if(failed)return Response.json({error:"mail"},{status:502,headers});
+   if(failed)return Response.json({error:"mail",code:failed},{status:502,headers});
    if(simulated&&res.ok)return Response.json({simulated},{headers});
    return res;
  }
