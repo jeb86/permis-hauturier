@@ -1,12 +1,10 @@
 name: Parcours candidat isolé
 on:
-  push:
-    branches: [v03-preproduction]
+  workflow_call:
 permissions:
   contents: read
 jobs:
   candidate:
-    environment: phn-preproduction
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -20,12 +18,43 @@ jobs:
       - run: pnpm install --frozen-lockfile && PHN_CANDIDATE_PREVIEW=1 pnpm build
       - run: cd preview && npm install --no-fund --no-audit && npx wrangler deploy --config remote.jsonc --dry-run && npm test
       - run: cd preview && npm audit --omit=dev --audit-level=high
+      - name: Conserver l’export testé et les dépendances résolues
+        run: tar -czf preview-tested.tgz out preview/package-lock.json
       - uses: actions/upload-artifact@v4
         with:
-          name: preview-lock
-          path: preview/package-lock.json
+          name: preview-tested-${{ github.run_id }}
+          path: preview-tested.tgz
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  deploy:
+    needs: candidate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v03-preproduction' && github.repository == 'jeb86/permis-hauturier'
+    environment: phn-preproduction
+    concurrency:
+      group: phn-v03-preview
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-tested-${{ github.run_id }}
+      - run: tar -xzf preview-tested.tgz && cd preview && npm ci --no-fund --no-audit
+      - name: Refuser une révision dépassée après la mise en attente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/v03-preproduction" --jq .object.sha)
+          test "$head_sha" = "$GITHUB_SHA"
       - name: Déployer exclusivement le Worker de préproduction
-        if: github.ref == 'refs/heads/v03-preproduction' && github.repository == 'jeb86/permis-hauturier'
         working-directory: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

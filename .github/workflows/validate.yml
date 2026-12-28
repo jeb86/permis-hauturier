@@ -28,3 +28,8 @@ jobs:
       - run: node scripts/verify-export.mjs
         env:
           PHN_PUBLIC_SITE: "1"
+
+  preview:
+    needs: verify
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/v03-preproduction' || startsWith(github.ref, 'refs/heads/audit/'))
+    uses: ./.github/workflows/candidate.yml

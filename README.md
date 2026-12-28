@@ -18,7 +18,7 @@ Le mode par défaut est non indexable. Pour valider le seul export public : `PHN
 
 La recette est accessible sur son adresse workers.dev avec contrôle d’accès. Aucun domaine personnalisé n’est déclaré. Les comptes de recette, les paiements Stripe fictifs et la progression sont séparés du site public. Voir la [notice de recette](preview/README.md).
 
-**Attention avant tout envoi sur v03-preproduction** : le workflow candidate.yml tente de publier automatiquement la recette. Pour valider sans déployer, travailler sur une branche distincte. La vérification V03 contrôle les deux exports et les tests d’architecture indépendamment du workflow candidat. Elle ne bloque pas automatiquement le déploiement.
+Sur un push vers `audit/*` ou `v03-preproduction`, `validate.yml` exige la réussite des contrôles généraux avant d’appeler `candidate.yml`. Les branches d’audit s’arrêtent après la recette locale. Seul un push sur `v03-preproduction` dans le dépôt d’origine peut publier la recette après succès des deux séries de tests. Les demandes de fusion exécutent la vérification générale sans publication.
 
 ## Contrôles hors ligne
 

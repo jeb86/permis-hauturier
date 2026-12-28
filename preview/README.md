@@ -8,7 +8,7 @@ Depuis la racine, utiliser Node 24, pnpm 10, pnpm install --frozen-lockfile puis
 
 ## Recette distante
 
-Seul `preview/remote.jsonc` cible le Worker existant `phn-v03-preview`. Le workflow GitHub Actions `candidate.yml` utilise ce fichier depuis le dossier preview sur chaque push vers `v03-preproduction`. Ne pas pousser sur cette branche pour une simple validation. L’environnement GitHub est `phn-preproduction`. Ne pas remettre le jeton général en cas de refus d’autorisation.
+Seul `preview/remote.jsonc` cible le Worker existant `phn-v03-preview`. Après la vérification V03, le workflow réutilisable `candidate.yml` compile et teste la recette sans secret Cloudflare. Il conserve l’export et le verrou npm pendant sept jours. Seul le job de publication sur `v03-preproduction` utilise l’environnement protégé. Il réutilise cet export, réinstalle les dépendances verrouillées et vérifie que la révision est toujours en tête de branche avant la publication. Le groupe `phn-v03-preview` autorise une seule publication à la fois, sans interrompre celle en cours. Une exécution en attente peut être remplacée. L’environnement GitHub est `phn-preproduction`. Ne pas remettre le jeton général en cas de refus d’autorisation.
 
 Toutes les requêtes passent par le Worker avant les fichiers statiques. Le POST Stripe sur /api/stripe/webhook utilise sa propre vérification de signature. Les URL de versions intermédiaires sont désactivées. Le contrôle automatisé de configuration ne vérifie pas les paramètres actifs de Cloudflare.
 
