@@ -16,13 +16,39 @@ export default function Candidate(){
  const [resetToken,setResetToken]=useState("");
  const initialized=useRef(false);
  const [lesson,setLesson]=useState<Lesson|null>(null);
- async function refresh(){
+ const [payment,setPayment]=useState("none");
+ const generation=useRef(0);
+ async function refresh(background=false){
+  const current=++generation.current;
+  const params=new URLSearchParams(location.search);
   try{
-   const me=await call("me");
-   if(me.access){setLesson(await call("lesson"));setStep("course");setNote("")}
-   else{setStep("checkout");setNote(location.search.includes("retour=1")?"Confirmation du paiement en attente. Vérifiez à nouveau dans quelques instants.":location.search.includes("annule=1")?"Paiement annulé.":"")}
-  }catch(e){setLesson(null);if((e as Error).message==="401")setStep("login");else setStep("offline")}
+   const me=await call(params.get("retour")==="1"?"me?retour=1":"me");
+   if(current!==generation.current)return;
+   if(me.access){
+    if(background)return;
+    const next=await call("lesson");
+    if(current!==generation.current)return;
+    setLesson(next);setStep("course");setNote("");
+   }else{
+    setLesson(null);setPayment(me.payment);setStep("checkout");
+    setNote(me.payment==="pending"?"Confirmation du paiement en attente. Vérifiez à nouveau dans quelques instants.":
+      me.payment==="refunded"?"Paiement remboursé. Votre accès à la formation est fermé. Votre compte et votre progression sont conservés.":
+      me.payment==="inactive"?"Votre accès à la formation est terminé.":
+      params.get("annule")==="1"?"Paiement annulé.":"");
+   }
+  }catch(e){
+   if(current!==generation.current)return;
+   setLesson(null);setNote("");setStep((e as Error).message==="401"?(params.get("inscription")==="1"?"signup":"login"):"offline");
+  }
  }
+ useEffect(()=>{
+  if(step!=="course"||busy)return;
+  const check=()=>{if(!document.hidden)void refresh(true)};
+  const timer=window.setInterval(check,15000);
+  document.addEventListener("visibilitychange",check);
+  window.addEventListener("pageshow",check);
+  return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check);window.removeEventListener("pageshow",check)};
+ },[step,busy]);
  useEffect(()=>{
   if(initialized.current)return;initialized.current=true;
   const params=new URLSearchParams(location.search);
@@ -36,8 +62,13 @@ export default function Candidate(){
   void refresh()
  },[]);
  async function perform(action:()=>Promise<void>){
-  setBusy(true);setNote("");
-  try{await action()}catch(e){setNote((e as Error).message.startsWith("502 ")? "Envoi impossible. Diagnostic de préproduction — "+(e as Error).message.slice(4):(e as Error).message==="502"?"Envoi impossible. Demandez un nouveau lien de confirmation.":(e as Error).message==="429"?"Patientez une minute avant de réessayer.":"Opération impossible. Vérifiez vos informations et réessayez.");}finally{setBusy(false)}
+  generation.current++;setBusy(true);setNote("");
+  try{await action()}catch(e){
+   if(step==="course"&&["401","403"].includes((e as Error).message)){await refresh();return}
+   if(step==="login"&&["400","401","403"].includes((e as Error).message)){
+    setNote("Connexion impossible. Vérifiez vos identifiants. Si votre adresse reste à confirmer, renvoyez le lien de confirmation. Sinon, utilisez « Mot de passe oublié ? ».");return
+   }
+   setNote((e as Error).message.startsWith("502 ")? "Envoi impossible. Diagnostic de préproduction — "+(e as Error).message.slice(4):(e as Error).message==="502"?"Envoi impossible. Demandez un nouveau lien de confirmation.":(e as Error).message==="429"?"Patientez une minute avant de réessayer.":"Opération impossible. Vérifiez vos informations et réessayez.");}finally{setBusy(false)}
  }
  function recover(event:FormEvent<HTMLFormElement>){
   event.preventDefault();const form=new FormData(event.currentTarget);
@@ -76,7 +107,7 @@ export default function Candidate(){
  <span className="eyebrow">Préproduction privée · Aucun débit réel</span>
  <h1>{step==="signup"?"Créer mon compte":step==="login"?"Connexion":step==="forgot"?"Mot de passe oublié":step==="reset"?"Réinitialiser mon mot de passe":step==="course"?lesson?.title:"Espace candidat"}</h1>
  {step==="loading"&&<p>Vérification de la session…</p>}
- {step==="offline"&&<p>Service de test indisponible.</p>}
+ {step==="offline"&&<><p>Impossible de vérifier votre accès.</p><button className="button" onClick={()=>location.reload()}>Réessayer</button></>}
  {["login","signup"].includes(step)&&<form key={step} onSubmit={submit} className="auth-card">
  <label>Adresse e-mail de test<input name="email" type="email" autoComplete="email" required/></label>
  <label>Mot de passe (12 caractères minimum)<input name="password" type="password" minLength={12} autoComplete={step==="signup"?"new-password":"current-password"} required/></label>
@@ -96,12 +127,12 @@ export default function Candidate(){
  <button className="button" disabled={busy}>Réinitialiser mon mot de passe</button>
  <button type="button" className="button button-outline" disabled={busy} onClick={()=>{setResetToken("");setStep("forgot");setNote("")}}>Demander un nouveau lien</button>
  </form>}
- {step==="checkout"&&<><p>Formation hauturière · 100 € fictifs. Utilisez exclusivement les données de test Stripe.</p><div className="button-row">
- {!location.search.includes("retour=1")&&<button className="button" disabled={busy} onClick={()=>perform(async()=>{const {url}=await call("checkout",{});if(new URL(url).origin!=="https://checkout.stripe.com")throw Error();location.assign(url)})}>Payer en mode test</button>}
+ {step==="checkout"&&<>{payment==="none"&&<p>Formation hauturière · 100 € fictifs. Utilisez exclusivement les données de test Stripe.</p>}<div className="button-row">
+ {payment==="none"&&<button className="button" disabled={busy} onClick={()=>perform(async()=>{const {url}=await call("checkout",{});if(new URL(url).origin!=="https://checkout.stripe.com")throw Error();location.assign(url)})}>Payer en mode test</button>}
  <button className="button button-outline" disabled={busy} onClick={()=>perform(refresh)}>Vérifier mon accès</button></div></>}
  {step==="course"&&lesson&&<><p className="lead">{lesson.text}</p><button className="button" disabled={busy||lesson.completed} onClick={()=>perform(async()=>{await call("progress",{completed:true});await refresh()})}>{lesson.completed?"Leçon terminée":"Marquer comme terminée"}</button></>}
  {step==="inbox"&&<><p>Boîte de test simulée · aucun courriel envoyé</p><a className="button" rel="noreferrer" href={verify}>Confirmer mon adresse de test</a></>}
  <p role="status">{note}</p>
- {["course","checkout"].includes(step)&&<button className="button button-outline" disabled={busy} onClick={()=>perform(async()=>{await call("auth/sign-out",{});setLesson(null);setStep("login")})}>Me déconnecter</button>}
+ {["course","checkout"].includes(step)&&<button className="button button-outline" disabled={busy} onClick={()=>perform(async()=>{await call("auth/sign-out",{});generation.current++;setLesson(null);setStep("login")})}>Me déconnecter</button>}
  </div></section>
 }

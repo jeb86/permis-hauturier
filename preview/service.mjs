@@ -83,7 +83,21 @@ export async function api(request,env,send,createTestCheckout,labSessions){
  if(!session?.user?.emailVerified||!env.TEST_EMAILS?.split(",").includes(session.user.email))return json({},401);
  const id=session.user.id;
  const access=await env.DB.prepare(lookupMedia).bind(id,"carte").first();
- if(path==="/api/me"&&request.method==="GET")return json({email:session.user.email,access:!!access});
+ if(path==="/api/me"&&request.method==="GET"){
+   let payment=access?"paid":"none";
+   if(!access){
+     const order=await env.DB.prepare("SELECT checkout_id,revoked_at,paid_at FROM purchase WHERE learner_id=? AND course_id='hauturier' ORDER BY rowid DESC LIMIT 1").bind(id).first();
+     if(order?.revoked_at!=null)payment="refunded";
+     else if(order?.paid_at!=null)payment="inactive";
+     else if(order && url.searchParams.get("retour")==="1"){
+       try{
+         const checkout=createTestCheckout?{payment_status:"paid",livemode:false}:await stripe.checkout.sessions.retrieve(order.checkout_id);
+         if(checkout.livemode===false && checkout.payment_status==="paid")payment="pending";
+       }catch{return json({},503)}
+     }
+   }
+   return json({email:session.user.email,access:!!access,payment});
+ }
  if(path==="/api/checkout"&&post){
    if(access)return json({},409);
    const params={mode:"payment",allowed_payment_method_types:["card"],client_reference_id:id,metadata:{course:"hauturier"},

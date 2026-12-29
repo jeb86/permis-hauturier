@@ -11,11 +11,17 @@ export async function browserScenario(origin,control,notify,event){
   await page.locator('[name=password]').fill("Test-Only-fictif-389");
  };
  await page.goto(origin+"/connexion/");
+ await button("Créer mon compte").waitFor({timeout:8000});
+ assert.match(await page.title(),/^Connexion(\s*\||$)/);
  await click("Créer mon compte");await credentials();await click("Confirmer mon inscription");
  await page.getByText(/Consultez votre messagerie/).waitFor({timeout:8000});
  const link=await control("mail",{email:"charlie@example.test"});
  await page.goto(link.url);await button("Me connecter").waitFor({timeout:8000});
  await credentials();await click("Me connecter");
+ await button("Payer en mode test").waitFor({timeout:8000});
+ await page.goto(origin+"/espace-candidat/?retour=1");
+ await button("Payer en mode test").waitFor({timeout:8000});
+ assert.equal(await page.getByText(/Confirmation du paiement en attente/).count(),0);
  await page.route("https://checkout.stripe.com/**",route=>route.fulfill({contentType:"text/html",body:"<p>Checkout fictif</p>"}));
  await click("Payer en mode test");
  await page.waitForURL("https://checkout.stripe.com/**",{timeout:8000});
@@ -29,6 +35,10 @@ export async function browserScenario(origin,control,notify,event){
  await click("Marquer comme terminée");await button("Leçon terminée").waitFor({timeout:8000});
  await page.reload();await button("Leçon terminée").waitFor({timeout:8000});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.route("**/api/me*",route=>route.fulfill({json:{access:false,payment:"refunded"}}));
+ await page.getByText(/Paiement remboursé/).waitFor({timeout:22000});
+ assert.equal(await page.getByText(/six milles/).count(),0);
+ assert.equal(await button("Payer en mode test").count(),0);
  await click("Me déconnecter");await button("Me connecter").waitFor({timeout:8000});
  }finally{await browser.close()}
 }
