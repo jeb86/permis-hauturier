@@ -155,6 +155,25 @@ try{
     await status(await d.fetch("/api/lesson"),403,"payment still required");
   });
   await check("Mobile Chromium: signup, verification, mock Checkout, unlock, persistence, logout",()=>browserScenario(origin,control,notify,event));
+  await check("Full refund closes only purchased access and preserves progress",async()=>{
+    const refund=(status,amount)=>({id:"evt_refund_"+status+amount,type:"refund.created",livemode:false,data:{object:{object:"refund",payment_intent:"pi_fixture",status,amount,currency:"eur"}}});
+    const full=refund("succeeded",10000);
+    await status(await notify(full,"invalid"),400,"bad refund signature");
+    await status(await notify({...full,livemode:true}),403,"live refund");
+    for(const r of [refund("pending",10000),refund("failed",10000),refund("succeeded",5000)]){
+      await status(await notify(r),200,"ignored refund");
+      await status(await a.fetch("/api/lesson"),200,"still paid");
+    }
+    const before=await control("counts");
+    for(const e of [full,full,event])await status(await notify(e),200,"refund and replay");
+    assert.equal((await control("counts")).events,before.events+1);
+    assert.equal((await control("counts")).access,before.access-1);
+    await status(await a.fetch("/api/lesson"),403,"revoked");
+    await status(await a.fetch("/api/progress",{method:"POST",body:{completed:false}}),403,"progress protected");
+    assert.equal((await (await a.fetch("/api/me")).json()).access,false);
+    assert.equal((await control("counts")).completed,before.completed);assert.ok(before.completed>=1);
+    await status(await b.fetch("/api/lesson"),403,"other unpaid learner");
+  });
   console.log(count+" checks passed. No external Stripe or email calls.");
 }finally{
  child?.kill("SIGTERM");

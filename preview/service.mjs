@@ -19,7 +19,7 @@ export function authFor(env,send){
    rateLimit:{enabled:true,storage:"database",window:60,max:100,customRules:{"/send-verification-email":{window:60,max:2},"/sign-in/email":{window:60,max:10},"/request-password-reset":{window:60,max:2},"/reset-password":{window:60,max:5}}}
  });
 }
-export async function api(request,env,send,createTestCheckout){
+export async function api(request,env,send,createTestCheckout,labSessions){
  const url=new URL(request.url),path=url.pathname,post=request.method==="POST";
  if(url.origin!==env.ORIGIN || !env.DB || !env.BETTER_AUTH_SECRET || !env.STRIPE_SECRET_KEY?.startsWith("sk_test_") || !env.STRIPE_WEBHOOK_SECRET?.startsWith("whsec_"))return json({},503);
  const stripe=new Stripe(env.STRIPE_SECRET_KEY);
@@ -27,6 +27,26 @@ export async function api(request,env,send,createTestCheckout){
    let event;
    try{event=await stripe.webhooks.constructEventAsync(await request.text(),request.headers.get("stripe-signature")||"",env.STRIPE_WEBHOOK_SECRET,300,Stripe.createSubtleCryptoProvider())}catch{return json({},400)}
    if(event.livemode!==false)return denied();
+   if(["refund.created","refund.updated"].includes(event.type)){
+     const r=event.data.object;
+     if(r.object!=="refund"||r.status!=="succeeded"||!r.payment_intent?.startsWith("pi_"))return json({ignored:true});
+     let matches;
+     try{
+       matches=labSessions?await labSessions(r.payment_intent):
+         await stripe.checkout.sessions.list({payment_intent:r.payment_intent,limit:2});
+     }catch{return json({},503)}
+     if(matches.has_more||matches.data.length!==1)return json({},409);
+     const s=matches.data[0];
+     if(s.livemode!==false||s.mode!=="payment"||s.payment_intent!==r.payment_intent||!s.id?.startsWith("cs_test_"))return denied();
+     const order=await env.DB.prepare("SELECT learner_id,course_id,expected_amount,currency FROM purchase WHERE checkout_id=?").bind(s.id).first();
+     if(!order||order.learner_id!==s.client_reference_id||order.course_id!==s.metadata?.course||
+        order.expected_amount!==s.amount_total||order.currency!==s.currency||r.currency!==s.currency)return json({},409);
+     if(r.amount!==order.expected_amount)return json({ignored:true});
+     // The existing apply_event trigger revokes only this purchase, even before a delayed paid event.
+     await env.DB.prepare("INSERT INTO payment_event(event_id,checkout_id,kind) VALUES(?,?,'revoked') ON CONFLICT(event_id) DO NOTHING").bind(event.id,s.id).run();
+     const result=await env.DB.prepare("SELECT 1 FROM purchase p JOIN payment_event e ON e.checkout_id=p.checkout_id WHERE p.checkout_id=? AND e.event_id=? AND e.kind='revoked' AND p.revoked_at IS NOT NULL").bind(s.id,event.id).first();
+     return result?json({received:true}):json({},409);
+   }
    if(!["checkout.session.completed","checkout.session.async_payment_succeeded"].includes(event.type))return json({ignored:true});
    const s=event.data.object;
    if(s.livemode!==false||s.mode!=="payment"||s.payment_status!=="paid"||!s.id?.startsWith("cs_test_"))return json({ignored:true});
