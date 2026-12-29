@@ -170,7 +170,8 @@ try{
     assert.equal((await control("counts")).access,before.access-1);
     await status(await a.fetch("/api/lesson"),403,"revoked");
     await status(await a.fetch("/api/progress",{method:"POST",body:{completed:false}}),403,"progress protected");
-    assert.equal((await (await a.fetch("/api/me")).json()).access,false);
+    const afterRefund=await (await a.fetch("/api/me?retour=1")).json();
+    assert.equal(afterRefund.access,false);assert.equal(afterRefund.payment,"refunded");
     assert.equal((await control("counts")).completed,before.completed);assert.ok(before.completed>=1);
     await status(await b.fetch("/api/lesson"),403,"other unpaid learner");
   });
