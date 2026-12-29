@@ -37,3 +37,19 @@ console.log("Mail checks passed")
  await assert.rejects(confirmMail(cf,email,target,mock));assert.equal(sent,1);
  console.log("Password reset mail checks passed");
 }
+
+{
+ const origin="https://phn-v03-preview.battmann.workers.dev";
+ const a="one@example.com",b="two@example.com",c="three@example.com";
+ const delivered=[];
+ const cf={ORIGIN:origin,STAGE:"preview",MAIL_PROVIDER:"cloudflare",CF_TEST_EMAIL:[a,b].join(","),TEST_EMAILS:[a,b,c].join(","),
+   EMAIL:{send:async m=>{delivered.push(m.to);return {messageId:"fake"}}}};
+ for(const [kind,path] of [["verification","/api/auth/verify-email?token=fake&callbackURL="+encodeURIComponent(origin+"/connexion/")],["reset","/connexion/?reset=1&token=fake"]]){
+   for(const to of [a,b])await confirmMail(cf,to,origin+path,mock,kind);
+   await assert.rejects(confirmMail(cf,c,origin+path,mock,kind),/MAIL_CONFIG/);
+   await assert.rejects(confirmMail({...cf,CF_TEST_EMAIL:cf.TEST_EMAILS},a,origin+path,mock,kind),/MAIL_CONFIG/);
+ }
+ assert.deepEqual(delivered,[a,b,a,b]);
+ assert.equal(count,1);
+ console.log("Two preview recipients isolated");
+}

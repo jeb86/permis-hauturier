@@ -10,8 +10,9 @@ export async function confirmMail(env,email,link,transport=fetch,kind="verificat
  const text=["Bonjour,",reset?"Pour choisir un nouveau mot de passe de votre espace candidat Permis Hauturier, ouvrez ce lien :":"Pour confirmer votre adresse et accéder à votre espace candidat Permis Hauturier, ouvrez ce lien :",link,
    "Ce lien est valable une heure. Si vous n’avez pas fait cette demande, ignorez ce message.","Permis Hauturier · Préproduction privée"].join("\n\n");
  if(env.MAIL_PROVIDER==="cloudflare"){
+   const destinations=env.CF_TEST_EMAIL?.split(",")??[];
    if(env.STAGE!=="preview"||env.ORIGIN!=="https://phn-v03-preview.battmann.workers.dev"||
-      !env.EMAIL||email!==env.CF_TEST_EMAIL)throw Error("MAIL_CONFIG");
+      !env.EMAIL||destinations.length>2||!destinations.includes(email)||!email||/[\s,;]/.test(email))throw Error("MAIL_CONFIG");
    const result=await env.EMAIL.send({from:"formation@battmann.workers.dev",to:email,
      subject,text});
    if(!result?.messageId)throw Error("MAIL_RESPONSE");
