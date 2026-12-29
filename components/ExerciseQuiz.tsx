@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { navigationMinutes, normalizeHeading } from "../lib/navigation";
 
 const questions = [
@@ -24,7 +24,39 @@ export function ExerciseQuiz({showAccount=false}:{showAccount?:boolean}) {
         <div aria-live="polite">{done && <p className={selection === q.correct ? "feedback good" : "feedback"}><strong>{selection === q.correct ? "Bonne réponse." : "Pas tout à fait."}</strong> {q.explanation}</p>}</div>
       </section>;
     })}
-    {showAccount && answered===questions.length && <p><a className="button" href="/connexion/?inscription=1">Créer mon compte</a></p>}
+    {showAccount && answered===questions.length && <QuizAccount />}
     {answered > 0 && <button className="button button-outline reset-quiz" type="button" onClick={() => setAnswers({})}>Recommencer</button>}
   </div>;
+}
+
+function QuizAccount() {
+  const [status,setStatus] = useState("unknown");
+  useEffect(()=>{
+    let controller: AbortController | undefined;
+    async function check() {
+      controller?.abort();
+      controller = new AbortController();
+      const {signal} = controller;
+      setStatus("unknown");
+      try {
+        const response = await fetch("/api/me",{cache:"no-store",signal});
+        if (!signal.aborted && response.headers.get("content-type")?.includes("application/json")) {
+          if (response.status===401) setStatus("guest");
+          if (response.status===200) setStatus("member");
+        }
+      } catch { /* Si la session est incertaine, proposer la connexion. */ }
+    }
+    void check();
+    window.addEventListener("focus",check);
+    window.addEventListener("pageshow",check);
+    return ()=>{
+      controller?.abort();
+      window.removeEventListener("focus",check);
+      window.removeEventListener("pageshow",check);
+    };
+  },[]);
+  return <p aria-live="polite">{status==="guest"
+    ? <a className="button" href="/connexion/?inscription=1">Créer mon compte</a>
+    : status==="member" ? <a className="button" href="/espace-candidat/">Accéder à mon espace</a>
+    : <a className="button" href="/connexion/">Vérifier ma connexion</a>}</p>;
 }

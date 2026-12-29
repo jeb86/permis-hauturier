@@ -10,6 +10,19 @@ export async function browserScenario(origin,control,notify,event){
   await page.locator('[name=email]').fill("charlie@example.test");
   await page.locator('[name=password]').fill("Test-Only-fictif-389");
  };
+ async function quiz(member){
+  await page.goto(origin+"/exercices/");
+  const target=page.locator(".sample-exercise ~ p a.button");
+  await click("2 h");await click("2 h 30");
+  assert.equal(await target.count(),0);
+  await click("010°");
+  const link=page.getByText(member?"Accéder à mon espace":"Créer mon compte",{exact:true});
+  await link.waitFor({timeout:8000});
+  assert.equal(await target.getAttribute("href"),member?"/espace-candidat/":"/connexion/?inscription=1");
+  await link.click();
+  await button(member?"Payer en mode test":"Confirmer mon inscription").waitFor({timeout:8000});
+ }
+ await quiz(false);
  await page.goto(origin+"/connexion/");
  await button("Créer mon compte").waitFor({timeout:8000});
  assert.match(await page.title(),/^Connexion(\s*\||$)/);
@@ -19,6 +32,7 @@ export async function browserScenario(origin,control,notify,event){
  await page.goto(link.url);await button("Me connecter").waitFor({timeout:8000});
  await credentials();await click("Me connecter");
  await button("Payer en mode test").waitFor({timeout:8000});
+ await quiz(true);
  await page.goto(origin+"/espace-candidat/?retour=1");
  await button("Payer en mode test").waitFor({timeout:8000});
  assert.equal(await page.getByText(/Confirmation du paiement en attente/).count(),0);
