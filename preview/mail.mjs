@@ -13,7 +13,7 @@ export async function confirmMail(env,email,link,transport=fetch,kind="verificat
    const destinations=env.CF_TEST_EMAIL?.split(",")??[];
    if(env.STAGE!=="preview"||env.ORIGIN!=="https://phn-v03-preview.battmann.workers.dev"||
       !env.EMAIL||destinations.length>2||!destinations.includes(email)||!email||/[\s,;]/.test(email))throw Error("MAIL_CONFIG");
-   const result=await env.EMAIL.send({from:"formation@battmann.workers.dev",to:email,
+   const result=await env.EMAIL.send({from:"contact@permis-hauturier.net",to:email,
      subject,text});
    if(!result?.messageId)throw Error("MAIL_RESPONSE");
    return;
