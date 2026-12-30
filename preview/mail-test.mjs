@@ -15,7 +15,7 @@ console.log("Mail checks passed")
  const target=origin+"/api/auth/verify-email?token=fake&callbackURL="+encodeURIComponent(origin+"/connexion/");
  let sent=0;
  const cf={...env,ORIGIN:origin,STAGE:"preview",MAIL_PROVIDER:"cloudflare",CF_TEST_EMAIL:email,
-   EMAIL:{send:async m=>{sent++;assert.equal(m.from,"formation@battmann.workers.dev");assert.equal(m.to,email);assert.ok(m.text.includes(target));return {messageId:"fake"}}}};
+   EMAIL:{send:async m=>{sent++;assert.equal(m.from,"contact@permis-hauturier.net");assert.equal(m.to,email);assert.ok(m.text.includes(target));return {messageId:"fake"}}}};
  await confirmMail(cf,email,target,mock);
  for(const change of [{STAGE:"other"},{CF_TEST_EMAIL:"other@example.com"},{EMAIL:null},{EMAIL:{send:async()=>({})}},{EMAIL:{send:async()=>{throw Error("refused")}}}]){
    await assert.rejects(confirmMail({...cf,...change},email,target,mock));
@@ -31,7 +31,7 @@ console.log("Mail checks passed")
  const target=origin+"/connexion/?reset=1&token=fake";
  let sent=0;
  const cf={...env,ORIGIN:origin,STAGE:"preview",MAIL_PROVIDER:"cloudflare",CF_TEST_EMAIL:email,
-   EMAIL:{send:async m=>{sent++;assert.equal(m.to,email);assert.match(m.subject,/Réinitialisez/);assert.ok(m.text.includes(target));return {messageId:"fake"}}}};
+   EMAIL:{send:async m=>{sent++;assert.equal(m.from,"contact@permis-hauturier.net");assert.equal(m.to,email);assert.match(m.subject,/Réinitialisez/);assert.ok(m.text.includes(target));return {messageId:"fake"}}}};
  await confirmMail(cf,email,target,mock,"reset");
  for(const bad of [target+"&token=other",target.replace("battmann","other"),target.replace("reset=1","reset=0")])await assert.rejects(confirmMail(cf,email,bad,mock,"reset"));
  await assert.rejects(confirmMail(cf,email,target,mock));assert.equal(sent,1);
